@@ -1,0 +1,10 @@
+.DS_Store
+.claude/
+.env
+.env.*
+__pycache__/
+*.pyc
+/tools/blender/out/
+/share/
+/tools/osrm_cache.json
+/tools/fetch_log.txt

@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><base href="/"><title>landmark export</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" integrity="sha384-RRHfJ6w1mTlKUBMYT/hvnRiOzEB/vyRV3DrQOseb6oYfvaZSfdd0byS4bHps0k2R" crossorigin="anonymous"></script>
+<script src="js/textures-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js" integrity="sha384-FassWWYNEPQsuRQm+59KIMcDetEc30bNyE9yfx16Ok8lvoowyH81LtrPmLWltJMh" crossorigin="anonymous"></script>
+<script src="js/models-ext-data.js"></script>
+<script src="js/models-blender-data.js"></script>
+<script src="js/models-ext.js"></script>
+<script src="js/models.js"></script>
+<script src="js/models-city.js"></script>
+<script src="js/models-landmarks.js"></script>
+<script src="js/models-lm-heritage.js"></script>
+<script src="js/models-lm-temples.js"></script>
+<script src="js/models-lm-modern.js"></script>
+<script src="js/models-famous.js"></script>
+<script src="js/models-signs.js"></script>
+<script src="js/models-glb.js"></script>
+<script src="js/signs-data.js"></script>
+<script src="js/pois-data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js"></script>
+<script src="js/ow-data.js"></script>
+<script>
+/* Builds every landmark with the race game's own models (M.scene.landmark) and posts each as a binary glTF. */
+var log = function (s) { document.title = s; console.log(s); };
+function post(name, data) { return fetch('/save?name=' + name, { method: 'POST', body: data }); }
+var ran = false;
+async function run() {
+  if (ran) return; ran = true;
+  var M = window.R3M, marks = (window.BLR_OW && BLR_OW.marks) || [];
+  var meta = [], ex = new THREE.GLTFExporter();
+  var qs = new URLSearchParams(location.search), from = +qs.get('from') || 0, to = Math.min(marks.length, from + (+qs.get('n') || 3));
+  for (var i = from; i < to; i++) {
+    var m = marks[i], g;
+    try { g = M.scene.landmark(m[0], m[1], 1, m[2]); } catch (e) { log('fail ' + m[0] + ' ' + e); continue; }
+    g.updateMatrixWorld(true);
+    var box = new THREE.Box3().setFromObject(g);
+    var buf = await new Promise(function (ok, bad) { ex.parse(g, ok, bad, { binary: true, onlyVisible: true }); });
+    await post('lm_' + i + '.glb', buf);
+    await post('lm_' + i + '.json', JSON.stringify({ i: i, kind: m[0], name: m[1], span: g.userData.span || 10, min: box.min.toArray(), max: box.max.toArray() }));
+    log('done ' + i);
+  }
+  log('ALL DONE');
+}
+function start() { if (window.R3P && !R3P.ready) { addEventListener('r3p-ready', run, { once: true }); setTimeout(run, 20000); } else run(); }
+var started = false; addEventListener('load', function () { if (!started) { started = true; setTimeout(start, 500); } });
+</script>

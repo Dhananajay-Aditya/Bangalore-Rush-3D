@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Landmark preview</title>
+<style>html,body{margin:0;background:#1b1f24;color:#eee;font:13px system-ui,sans-serif}#info{position:fixed;left:8px;top:6px;z-index:2;text-shadow:0 1px 2px #000}canvas{display:block}</style>
+</head><body><div id="info">loading</div>
+<!-- Landmark preview for checking models: tools/lm_preview.html?k=<kind>[&n=Name]. Renders the landmark from two
+     road-side viewpoints (approaching, and square on) in one still frame. Served from the project root. -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="../js/textures-data.js"></script>
+<script src="../js/models.js"></script>
+<script src="../js/models-city.js"></script>
+<script src="../js/models-landmarks.js"></script>
+<script src="../js/models-lm-heritage.js"></script>
+<script src="../js/models-lm-temples.js"></script>
+<script src="../js/models-lm-modern.js"></script>
+<script src="../js/models-famous.js"></script>
+<script src="../js/models-signs.js"></script>
+<script>
+(function () {
+  var T = THREE, q = new URLSearchParams(location.search), kind = q.get('k') || 'vidhana', info = document.getElementById('info'), errs = [];
+  window.addEventListener('error', function (e) { errs.push(e.message); });
+  T.ColorManagement.legacyMode = false;
+  var W = 1400, H = 640, R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  R.setSize(W, H, false); R.domElement.style.width = '100%'; R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.autoClear = false; document.body.appendChild(R.domElement);
+  var S = new T.Scene(); S.background = new T.Color('#9fc4e0');
+  S.add(new T.HemisphereLight('#dfefff', '#6d6252', 0.75));
+  var sun = new T.DirectionalLight('#fff2dc', 2.2); sun.position.set(-60, 90, -40); sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048); var sc = sun.shadow.camera; sc.left = sc.bottom = -90; sc.right = sc.top = 90; sc.far = 300; S.add(sun);
+  var ground = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshStandardMaterial({ color: '#7c8a5c', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; S.add(ground);
+  var road = new T.Mesh(new T.PlaneGeometry(14, 400), new T.MeshStandardMaterial({ color: '#4a4c50', roughness: 0.9 })); road.rotation.x = -Math.PI / 2; road.position.set(-9.6, 0, 0); road.receiveShadow = true; S.add(road);
+  var walk = new T.Mesh(new T.PlaneGeometry(2.6, 400), new T.MeshStandardMaterial({ color: '#a9a59b', roughness: 0.9 })); walk.rotation.x = -Math.PI / 2; walk.position.set(-1.3, 0.01, 0); S.add(walk);
+  var g, span = 0, meshes = 0, tris = 0;
+  try {
+    if (kind === 'rough') {                          /* three rough blocks side by side, one of each kind */
+      g = new T.Group(); var made = {}, jj = 0, zz = -24;
+      for (jj = 0; jj < 60 && Object.keys(made).length < 3; jj++) { var vv = Math.floor(window.R3M.hsh(jj * 89 + 5) * 3); if (made[vv]) continue; made[vv] = 1; var bg = new T.Group(); bg.position.z = zz; zz += 16; window.R3M.scene.rough(bg, jj, 0.6, 0.5, 15); window.R3M.scene.rubbish(bg, 0.5); g.add(bg); }
+      g.userData.span = 24;
+    } else
+    g = kind === 'gsign' && window.R3X.signBoard ? window.R3X.signBoard({ ref: 'NH48', road: 'Bellary Road', roadKn: '\u0cac\u0cb3\u0ccd\u0cb3\u0cbe\u0cb0\u0cbf \u0cb0\u0cb8\u0ccd\u0ca4\u0cc6',
+      rows: [{ en: 'Mekhri Circle', kn: '\u0cae\u0cc7\u0c96\u0ccd\u0cb0\u0cbf \u0cb5\u0cc3\u0ca4\u0ccd\u0ca4', km: 3.64 }, { en: 'JP Nagar', kn: '\u0c9c\u0cc6.\u0caa\u0cbf. \u0ca8\u0c97\u0cb0', km: 17.92 }] })
+      : window.R3M.scene.landmark(kind, q.get('n') || kind, 1, q.get('kn') || 'ಹೆಸರು');
+    span = g.userData.span; S.add(g);
+    g.traverse(function (o) {
+      if (!o.isMesh) return; meshes++;
+      var gi = o.geometry, n = gi.index ? gi.index.count / 3 : gi.attributes.position.count / 3; tris += n * (o.isInstancedMesh ? o.count : 1);
+    });
+  } catch (e) { errs.push(String(e && e.stack || e)); }
+  var known = !!(window.R3X && window.R3X.lm && window.R3X.lm[kind]);
+  var box = g ? new T.Box3().setFromObject(g) : null, sz = box ? box.getSize(new T.Vector3()) : null;
+  function view(x0, w, cam) { R.setViewport(x0, 0, w, H); R.setScissor(x0, 0, w, H); R.setScissorTest(true); cam.aspect = w / H; cam.updateProjectionMatrix(); R.render(S, cam); }
+  var reach = Math.max(span || 20, 20), c1 = new T.PerspectiveCamera(52, 1, 0.5, 2000), c2 = new T.PerspectiveCamera(48, 1, 0.5, 2000);
+  c1.position.set(-9, 4.5, -reach * 1.45 - 12); c1.lookAt(14, 8, 0);
+  c2.position.set(-reach * 1.6 - 20, 9, 0); c2.lookAt(15, 9, 0);
+  var cv = (q.get('cam') || '').split(',').map(Number);   /* &cam=x,y,z,tx,ty,tz: one close-up view instead of the pair */
+  function draw() {
+    R.clear();
+    if (cv.length === 6) { var c3 = new T.PerspectiveCamera(40, 1, 0.3, 2000); c3.position.set(cv[0], cv[1], cv[2]); c3.lookAt(cv[3], cv[4], cv[5]); view(0, W, c3); return; }
+    view(0, Math.floor(W / 2), c1); view(Math.floor(W / 2), W - Math.floor(W / 2), c2);
+  }
+  draw(); setTimeout(draw, 900); setTimeout(draw, 2200);
+  info.textContent = kind + (known ? '' : ' (no bespoke model, fallback)') + ' | span ' + (span || 0).toFixed(1) + ' m | meshes ' + meshes + ' | tris ' + Math.round(tris) +
+    (sz ? ' | size x ' + sz.x.toFixed(0) + ' y ' + sz.y.toFixed(0) + ' z ' + sz.z.toFixed(0) : '') + (errs.length ? ' | ERR ' + errs.join(' ; ') : '');
+  window.__lm = { kind: kind, known: known, span: span, meshes: meshes, tris: Math.round(tris), size: sz && [sz.x, sz.y, sz.z].map(Math.round), errs: errs };
+})();
+</script></body></html>

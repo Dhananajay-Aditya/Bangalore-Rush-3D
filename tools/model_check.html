@@ -1,0 +1,62 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Model check</title>
+<style>html,body{margin:0;background:#1b1f24;color:#eee;font:13px system-ui,sans-serif}#info{position:fixed;left:8px;top:6px;z-index:2;text-shadow:0 1px 2px #000}canvas{display:block}</style>
+</head><body><div id="info">loading</div>
+<!-- Checks the player's nitro booster, the cow and area-toned buildings: tools/model_check.html?v=nitro|cow|town -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="../js/models-ext-data.js"></script>
+<script src="../js/models-ext.js"></script>
+<script src="../js/textures-data.js"></script>
+<script src="../js/models.js"></script>
+<script>
+(function () {
+  var T = THREE, M = window.R3M, q = new URLSearchParams(location.search), v = q.get('v') || 'nitro', info = document.getElementById('info'), errs = [];
+  window.addEventListener('error', function (e) { errs.push(e.message); info.textContent = 'ERR ' + errs.join(' ; '); });
+  var W = 1400, H = 640, R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  R.setSize(W, H, false); R.domElement.style.width = '100%'; R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping;
+  R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
+  var S = new T.Scene(); S.background = new T.Color('#9fc4e0');
+  S.add(new T.HemisphereLight('#dfefff', '#6d6252', 0.75));
+  var sun = new T.DirectionalLight('#fff2dc', 2.2); sun.position.set(-40, 90, -60); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  var sc = sun.shadow.camera; sc.left = sc.bottom = -60; sc.right = sc.top = 60; S.add(sun);
+  var ground = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshStandardMaterial({ color: '#55575b', roughness: 0.9 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
+  var cam = new T.PerspectiveCamera(40, W / H, 0.1, 1000);
+  try {
+    if (v === 'nitro') {
+      var a = M.v.auto(1.36, '#f2b705', '#1e7b4f'), b = M.v.bike('#f2b705', '#1e7b4f', '#b3392f');
+      var ka = M.nitroKit(a, 'auto'), kb = M.nitroKit(b, 'bike');
+      a.position.set(-1.3, 0, 0); b.position.set(1.3, 0, 0); S.add(a); S.add(b);
+      ka.flames.concat(kb.flames).forEach(function (f) { f.visible = true; f.scale.set(1, 1, 1.1); });
+      kb.leds.forEach(function (l) { l.emissive.set('#ff2a1a'); });
+      cam.position.set(2.6, 2.4, 6.2); cam.lookAt(0, 0.7, 0.6);
+    } else if (v === 'props') {
+      /* a shutter-front shop with its pavement props, built once the scanned props have loaded */
+      cam.position.set(-9, 2.6, -4); cam.lookAt(0, 1.2, 0.5);
+      var build = function () {
+        if (!window.R3P.ready) return setTimeout(build, 200);
+        var g = new T.Group(); S.add(g); var jj = 0; while (Math.floor(M.hsh(jj * 5 + 2) * 6) % 3) jj++; M.scene.shop(g, jj, 0.5, 0.5, 8.5);
+        var P = window.R3P; P.place(S, 'utility_box_01', -0.45, 0, -2.5, -Math.PI / 2); P.place(S, 'water_manhole_cover', -3.9, 0.005, 1, 0.5);
+        P.place(S, 'Barrel_01', -0.6, 0, 2.6, 0); for (var t = 0; t < 3; t++) P.place(S, 'old_tyre', -1.1, 0.08 + t * 0.16, 1.4, 0).rotation.x = Math.PI / 2;
+        draw();
+      };
+      build();
+    } else if (v === 'cow') {
+      for (var i = 0; i < 4; i++) { var c = M.v.cow(i); c.position.set((i - 1.5) * 2.6, 0, i < 2 ? 0 : 0.5); c.rotation.y = i < 2 ? -Math.PI / 2 : -0.6; c.userData.head.rotation.x = 0.55; S.add(c); }
+      cam.position.set(0, 1.8, 8); cam.lookAt(0, 0.8, 0);
+    } else {
+      /* three rows of buildings: old core (tone 0), settled (0.5), new (1) */
+      (q.get('t') ? [+q.get('t')] : [0, 0.5, 1]).forEach(function (t, r) {
+        M.scene.tone(t);
+        for (var j = 0; j < 5; j++) {
+          var g = new T.Group(); g.position.set(r * 34 - 34, 0, j * 9.5 - 19); S.add(g);
+          if (j % 2) M.scene.house(g, j * 13 + r * 101, 0.6, 0.3 + j * 0.1, 8.5); else M.scene.shop(g, j * 13 + r * 101, 0.5, 0.4 + j * 0.1, 8.5);
+        }
+      });
+      cam.position.set(-70, 10, 0); cam.lookAt(0, 5, 0);
+    }
+  } catch (e) { errs.push(String(e && e.stack || e)); }
+  function draw() { R.render(S, cam); info.textContent = v + (errs.length ? ' | ERR ' + errs.join(' ; ') : ' | ok'); }
+  draw(); setTimeout(draw, 1200); setTimeout(draw, 3000);
+})();
+</script></body></html>
